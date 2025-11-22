@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>2FA Авторизация</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f6f6f6;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            height: 100vh;
+            margin: 0;
+            padding-top: 40px;
+        }
+
+        .container {
+            background: white;
+            width: 360px;
+            padding: 30px 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+
+        h2 {
+            margin: 0 0 25px 0;
+            font-size: 22px;
+            font-weight: bold;
+        }
+
+        input, select {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 12px;
+            margin-bottom: 15px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 16px;
+            background: #eef4ff;
+        }
+
+        select {
+            background: white;
+            font-size: 16px;
+            height: 47px;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            background: #1976d2;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 17px;
+            cursor: pointer;
+            margin-top: 5px;
+            margin-bottom: 10px;
+        }
+
+        button:hover {
+            background: #165a9f;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .result {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 6px;
+            font-size: 15px;
+        }
+
+        .success {
+            background: #d4f8cd;
+            color: #1e7a2e;
+        }
+
+        .error {
+            background: #ffd2d2;
+            color: #b71c1c;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Авторизация</h2>
+
+    <div id="login-block">
+        <input id="login" type="text" placeholder="Логин">
+        <input id="password" type="password" placeholder="Пароль">
+
+        <select id="channel">
+            <option value="EMAIL">Email</option>
+            <option value="SMS">SMS</option>
+        </select>
+
+        <button onclick="sendLogin()">Войти</button>
+    </div>
+
+    <div id="otp-block" class="hidden">
+        <h2>Введите OTP</h2>
+        <input id="otp" type="text" placeholder="Одноразовый код">
+        <button onclick="sendOtp()">Подтвердить</button>
+    </div>
+
+    <div id="result"></div>
+</div>
+
+<script>
+    let sessionId = null;
+
+    function sendLogin() {
+        const login = document.getElementById("login").value;
+        const password = document.getElementById("password").value;
+        const channel = document.getElementById("channel").value;
+
+        fetch("/api/auth/login", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                login: login,
+                password: password,
+                channelType: channel
+            })
+        }).then(r => r.json())
+            .then(data => {
+                if (data.sessionId) {
+                    sessionId = data.sessionId;
+
+                    document.getElementById("login-block").classList.add("hidden");
+                    document.getElementById("otp-block").classList.remove("hidden");
+
+                    showMessage("Код отправлен. Проверьте логи сервера.", true);
+                } else {
+                    showMessage("Ошибка: " + JSON.stringify(data), false);
+                }
+            }).catch(err => {
+            showMessage("Ошибка запроса: " + err, false);
+        });
+    }
+
+    function sendOtp() {
+        const code = document.getElementById("otp").value;
+
+        fetch("/api/auth/verify", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                sessionId: sessionId,
+                code: code
+            })
+        }).then(r => r.json())
+            .then(data => {
+                if (data.success) {
+
+                    if (data.role === "ADMIN") {
+                        window.location.href = "/admin.html";
+                    } else {
+                        window.location.href = "/welcome.html";
+                    }
+
+                } else {
+                    showMessage("Код неверный или просрочен.", false);
+                }
+            })
+            .catch(err => showMessage("Ошибка запроса: " + err, false));
+    }
+
+
+    function showMessage(msg, success) {
+        const result = document.getElementById("result");
+        result.innerHTML = msg;
+        result.className = "result " + (success ? "success" : "error");
+    }
+</script>
+
+</body>
+</html>
